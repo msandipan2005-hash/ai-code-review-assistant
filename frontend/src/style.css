@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; --b: #8884; --hi: #dc2626; --me: #d97706; --lo: #2563eb; }
+body { font-family: system-ui, sans-serif; margin: 0; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+nav { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+nav .sp { flex: 1; }
+input, textarea, select, button { font: inherit; padding: 8px 10px; border: 1px solid var(--b); border-radius: 6px; background: transparent; color: inherit; }
+button { cursor: pointer; } button.p { background: #2563eb; color: #fff; border-color: #2563eb; } button.on { border-color: #2563eb; }
+textarea { width: 100%; min-height: 220px; font-family: ui-monospace, monospace; box-sizing: border-box; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.card { border: 1px solid var(--b); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+.badge { color: #fff; border-radius: 4px; padding: 1px 8px; font-size: 12px; }
+.high { background: var(--hi); } .medium { background: var(--me); } .low { background: var(--lo); }
+.err { color: var(--hi); } .muted { opacity: .7; font-size: 14px; }
+pre { overflow-x: auto; white-space: pre-wrap; }
