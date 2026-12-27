@@ -10,7 +10,11 @@ import { aiReview } from './ai.js';
 import { analyzeAll } from './review.js';
 import { requireAuth, sign } from './auth.js';
 import { pool, q } from './db.js';
+import { Resend } from 'resend';
 
+const resend = process.env.RESEND_API_KEY
+  ? new Resend(process.env.RESEND_API_KEY)
+  : null;
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 } });
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -46,15 +50,29 @@ api.post('/auth/login', async (req, res) => {
 
 // Dev-mode reset: token is printed to the server console (plug in an email service for production).
 api.post('/auth/forgot', async (req, res) => {
+  const email = (req.body.email || '').toLowerCase();
   const token = crypto.randomBytes(20).toString('hex');
+
   const { rowCount } = await q(
     "UPDATE users SET reset_token=$1, reset_expires=now()+interval '30 minutes' WHERE email=$2",
-    [sha(token), (req.body.email || '').toLowerCase()],
+    [sha(token), email],
   );
-  if (rowCount) console.log(`[dev] password reset token for ${req.body.email}: ${token}`);
-  res.json({ ok: true }); // same response whether or not the email exists
-});
 
+  if (rowCount && resend) {
+    const { error } = await resend.emails.send({
+      from: 'AI Code Review Assistant <onboarding@resend.dev>',
+      to: [email],
+      subject: 'Password Reset Request',
+      text: `Your password reset token is: ${token}\n\nThis token expires in 30 minutes. If you did not request this, ignore this email.`,
+    });
+
+    if (error) console.error('Resend email failed:', error);
+  } else if (rowCount) {
+    console.error('RESEND_API_KEY is not configured');
+  }
+
+  res.json({ ok: true });
+});
 api.post('/auth/reset', async (req, res) => {
   const { token, password } = req.body;
   if (!token || !password || password.length < 8) return res.status(400).json({ error: 'token and new password (min 8 chars) required' });
