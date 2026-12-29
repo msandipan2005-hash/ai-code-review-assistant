@@ -109,7 +109,19 @@ function NewReview({ token, onDone }) {
           <option value="javascript">JavaScript</option>
           <option value="python">Python</option>
         </select>
-        <button className="p" disabled={busy} onClick={submit}>
+        <button
+  className="p"
+  disabled={busy || (!file && !code.trim())}
+  onClick={submit}
+>
+  {busy ? 'Reviewing...' : 'Review code'}
+</button>
+
+{!file && !code.trim() && (
+  <p className="hint">
+    Please paste your code or upload a file to enable review.
+  </p>
+)}        
       </div>
       {err && <div className="err">{err}</div>}
     </div>
