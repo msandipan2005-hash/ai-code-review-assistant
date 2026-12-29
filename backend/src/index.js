@@ -11,15 +11,37 @@ import { analyzeAll } from './review.js';
 import { requireAuth, sign } from './auth.js';
 import { pool, q } from './db.js';
 import { Resend } from 'resend';
+import rateLimit from 'express-rate-limit';
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 const app = express();
+app.set('trust proxy', 1);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 } });
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const api = express.Router();
+// Password reset request rate limiter
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: {
+    error: 'Too many password reset requests. Please try again later.'
+  },
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
 
+// Password reset attempt rate limiter
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: {
+    error: 'Too many reset attempts. Please try again later.'
+  },
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', api);
@@ -49,7 +71,7 @@ api.post('/auth/login', async (req, res) => {
 });
 
 // Dev-mode reset: token is printed to the server console (plug in an email service for production).
-api.post('/auth/forgot', async (req, res) => {
+api.post('/auth/forgot', forgotPasswordLimiter, async (req, res) => {
   const email = (req.body.email || '').toLowerCase();
   const token = crypto.randomBytes(20).toString('hex');
 
@@ -59,21 +81,40 @@ api.post('/auth/forgot', async (req, res) => {
   );
 
   if (rowCount && resend) {
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+
+  if (!appUrl) {
+    console.error('APP_URL is not configured');
+  } else {
+    const resetUrl = `${appUrl}/?token=${encodeURIComponent(token)}`;
+
     const { error } = await resend.emails.send({
       from: 'AI Code Review Assistant <onboarding@resend.dev>',
       to: [email],
       subject: 'Password Reset Request',
-      text: `Your password reset token is: ${token}\n\nThis token expires in 30 minutes. If you did not request this, ignore this email.`,
+
+      html: `
+        <h2>Password Reset Request</h2>
+        <p>You requested to reset your password.</p>
+        <p>
+          <a href="${resetUrl}"
+             style="background-color:#2563eb;color:white;padding:12px 20px;text-decoration:none;border-radius:6px;">
+            Reset Password
+          </a>
+        </p>
+        <p>This link expires in 30 minutes.</p>
+        <p>If you did not request this, please ignore this email.</p>
+      `,
+
+      text: `Reset your password using this link: ${resetUrl}\n\nThis link expires in 30 minutes.`
     });
 
     if (error) console.error('Resend email failed:', error);
-  } else if (rowCount) {
-    console.error('RESEND_API_KEY is not configured');
   }
-
+}
   res.json({ ok: true });
 });
-api.post('/auth/reset', async (req, res) => {
+api.post('/auth/reset', resetPasswordLimiter, async (req, res) => {
   const { token, password } = req.body;
   if (!token || !password || password.length < 8) return res.status(400).json({ error: 'token and new password (min 8 chars) required' });
   const { rowCount } = await q(
