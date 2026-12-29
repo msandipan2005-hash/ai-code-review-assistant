@@ -14,10 +14,17 @@ const call = async (path, token, opts = {}) => {
   return data;
 };
 const send = (method, path, body, token) => call(path, token, { method, body: JSON.stringify(body) });
-
 function Auth({ onAuth }) {
-  const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ name: '', email: '', password: '', token: '' });
+  const resetTokenFromUrl = new URLSearchParams(window.location.search).get('token') || '';
+
+  const [mode, setMode] = useState(resetTokenFromUrl ? 'reset' : 'login');
+
+  const [f, setF] = useState({
+    name: '',
+    email: '',
+    password: '',
+    token: resetTokenFromUrl
+  });
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
