@@ -76,8 +76,14 @@ function NewReview({ token, onDone }) {
   const [err, setErr] = useState('');
 
   const submit = async () => {
-    setErr('');
-    setBusy(true);
+  setErr('');
+
+  if (!file && !code.trim()) {
+    setErr('Please enter code before submitting.');
+    return;
+  }
+
+  setBusy(true);
     try {
       const fd = new FormData();
       if (file) fd.append('file', file);
@@ -103,7 +109,7 @@ function NewReview({ token, onDone }) {
           <option value="javascript">JavaScript</option>
           <option value="python">Python</option>
         </select>
-        <button className="p" disabled={busy || (!file && !code.trim())} onClick={submit}>{busy ? 'Reviewing...' : 'Review code'}</button>
+        <button className="p" disabled={busy} onClick={submit}>
       </div>
       {err && <div className="err">{err}</div>}
     </div>
